@@ -66,6 +66,10 @@ class AppLovinMAX {
       return _initializeCompleter.future;
     } catch (e, stack) {
       if (!_initializeCompleter.isCompleted) {
+        // This call already reports the failure by returning null, and only later
+        // initialize() calls listen to this future. Mark it handled so the error
+        // does not also surface as an uncaught (zone) error.
+        _initializeCompleter.future.ignore();
         _initializeCompleter.completeError(e, stack);
       }
       debugPrint('Error initializing AppLovin SDK: $e');
@@ -577,9 +581,13 @@ class AppLovinMAX {
 
   /// Shows the interstitial ad with the specified [adUnitId].
   ///
+  /// The returned future completes once the native side has received the request,
+  /// and completes with an error (e.g. [PlatformException]) if the call fails,
+  /// so callers can continue without the ad.
+  ///
   /// [Showing an Interstitial Ad](https://support.axon.ai/en/max/flutter/ad-formats/interstitial-ads#showing-an-interstitial-ad)
-  static void showInterstitial(String adUnitId, {String? placement, String? customData}) {
-    _methodChannel.invokeMethod('showInterstitial', {
+  static Future<void> showInterstitial(String adUnitId, {String? placement, String? customData}) {
+    return _methodChannel.invokeMethod<void>('showInterstitial', {
       'ad_unit_id': adUnitId,
       'placement': placement,
       'custom_data': customData,
